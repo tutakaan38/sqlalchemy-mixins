@@ -2,9 +2,8 @@ import unittest
 
 import sqlalchemy as sa
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Query, Session
+from sqlalchemy.orm import declarative_base, Query, Session
 
 from sqlalchemy_mixins import ActiveRecordMixin
 from sqlalchemy_mixins.activerecord import ModelNotFoundError
@@ -137,13 +136,13 @@ class TestActiveRecord(unittest.TestCase):
     def test_update(self):
         u1, u2, p11, p12, p13 = self._seed()
 
-        self.assertEqual(sess.query(Post).get(11).body, 'p11')
-        self.assertEqual(sess.query(Post).get(11).public, False)
-        self.assertEqual(sess.query(Post).get(11).user, u1)
+        self.assertEqual(sess.get(Post, 11).body, 'p11')
+        self.assertEqual(sess.get(Post, 11).public, False)
+        self.assertEqual(sess.get(Post, 11).user, u1)
         p11.update(body='new body', public=True, user=u2)
-        self.assertEqual(sess.query(Post).get(11).body, 'new body')
-        self.assertEqual(sess.query(Post).get(11).public, True)
-        self.assertEqual(sess.query(Post).get(11).user, u2)
+        self.assertEqual(sess.get(Post, 11).body, 'new body')
+        self.assertEqual(sess.get(Post, 11).public, True)
+        self.assertEqual(sess.get(Post, 11).user, u2)
 
     def test_fill_wrong_attribute(self):
         u1 = User(name='Bill u1')
@@ -162,9 +161,9 @@ class TestActiveRecord(unittest.TestCase):
     def test_delete(self):
         u1, u2, p11, p12, p13 = self._seed()
 
-        self.assertEqual(sess.query(User).get(1), u1)
+        self.assertEqual(sess.get(User, 1), u1)
         u1.delete()
-        self.assertEqual(sess.query(User).get(1), None)
+        self.assertEqual(sess.get(User, 1), None)
 
     def test_destroy(self):
         u1, u2, p11, p12, p13 = self._seed()

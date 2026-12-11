@@ -3,9 +3,8 @@ import os
 
 import sqlalchemy as sa
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
 
 from sqlalchemy_mixins import ActiveRecordMixin, ReprMixin, ModelNotFoundError
 

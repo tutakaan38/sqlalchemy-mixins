@@ -1,7 +1,6 @@
 from sqlalchemy import inspect
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
-from sqlalchemy.orm import RelationshipProperty
+from sqlalchemy.orm import configure_mappers, declarative_base, RelationshipProperty
 
 from .utils import classproperty
 
@@ -21,7 +20,7 @@ class InspectionMixin(Base):
         """Get primary key properties for a SQLAlchemy cls.
         Taken from marshmallow_sqlalchemy
         """
-        mapper = cls.__mapper__
+        mapper = (configure_mappers() or cls.__mapper__)
         return [
             mapper.get_property_by_column(column)
             for column in mapper.primary_key
@@ -35,7 +34,7 @@ class InspectionMixin(Base):
     def relations(cls):
         """Return a `list` of relationship names or the given model
         """
-        return [c.key for c in cls.__mapper__.iterate_properties
+        return [c.key for c in (configure_mappers() or cls.__mapper__).iterate_properties
                 if isinstance(c, RelationshipProperty)]
 
     @classproperty
