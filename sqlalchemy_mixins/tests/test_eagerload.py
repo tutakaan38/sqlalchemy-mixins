@@ -3,8 +3,7 @@ import unittest
 import sqlalchemy as sa
 from sqlalchemy import create_engine
 from sqlalchemy import event
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import declarative_base, Query
 from sqlalchemy.orm import Session
 
 from sqlalchemy_mixins import EagerLoadMixin
@@ -154,7 +153,7 @@ class TestEagerLoad(unittest.TestCase):
         self.query_count = 0
 
         # noinspection PyUnusedLocal
-        @event.listens_for(sess.connection(), 'before_cursor_execute')
+        @event.listens_for(sess.connection(execution_options = None), 'before_cursor_execute')
         def before_cursor_execute(conn, cursor, statement, parameters,
                                   context, executemany):
             self.query_count += 1

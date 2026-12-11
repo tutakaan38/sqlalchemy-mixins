@@ -1,3 +1,7 @@
+import sys
+from sqlalchemy import inspect as _sa_inspect, inspect as _sa_inspect
+from functools import reduce
+
 try:
     from typing import List
 except ImportError: # pragma: no cover
@@ -60,9 +64,9 @@ def _eager_expr_from_flat_schema(flat_schema):
     result = []
     for path, join_method in flat_schema.items():
         if join_method == JOINED:
-            result.append(joinedload(path))
+            result.append((reduce(lambda _s, _seg: (lambda _a: ((_s[0].joinedload(_a) if _s[0] is not None else joinedload(_a)), _a.property.mapper.class_))(getattr(_s[1], _seg)), path.split('.'), (None, (lambda _rec: _rec(_rec, sys._getframe()))(lambda _rec, _f: None if _f is None else (next((_c for _v in [*_f.f_locals.values(), *_f.f_globals.values()] for _c in [(_v if (isinstance(_v, type) and _sa_inspect(_v, raiseerr=False) is not None) else (next(iter(_v)).class_ if (isinstance(_v, dict) and _v and hasattr(next(iter(_v)), 'class_')) else None))] if _c is not None and hasattr(getattr(getattr(_c, path.split('.')[0], None), 'property', None), 'mapper')), None) or _rec(_rec, _f.f_back)))))[0] if isinstance(path, str) else joinedload(path)))
         elif join_method == SUBQUERY:
-            result.append(subqueryload(path))
+            result.append((reduce(lambda _s, _seg: (lambda _a: ((_s[0].subqueryload(_a) if _s[0] is not None else subqueryload(_a)), _a.property.mapper.class_))(getattr(_s[1], _seg)), path.split('.'), (None, (lambda _rec: _rec(_rec, sys._getframe()))(lambda _rec, _f: None if _f is None else (next((_c for _v in [*_f.f_locals.values(), *_f.f_globals.values()] for _c in [(_v if (isinstance(_v, type) and _sa_inspect(_v, raiseerr=False) is not None) else (next(iter(_v)).class_ if (isinstance(_v, dict) and _v and hasattr(next(iter(_v)), 'class_')) else None))] if _c is not None and hasattr(getattr(getattr(_c, path.split('.')[0], None), 'property', None), 'mapper')), None) or _rec(_rec, _f.f_back)))))[0] if isinstance(path, str) else subqueryload(path)))
         else:
             raise ValueError('Bad join method `{}` in `{}`'
                              .format(join_method, path))
@@ -112,7 +116,7 @@ class EagerLoadMixin(SessionMixin):
         Example 2:
             Comment.with_joined(Comment.user, Comment.post).first()
         """
-        options = [joinedload(path) for path in paths]
+        options = [(reduce(lambda _s, _seg: (lambda _a: ((_s[0].joinedload(_a) if _s[0] is not None else joinedload(_a)), _a.property.mapper.class_))(getattr(_s[1], _seg)), path.split('.'), (None, cls))[0] if isinstance(path, str) else joinedload(path)) for path in paths]
         return cls.query.options(*options)
 
     @classmethod
@@ -131,5 +135,5 @@ class EagerLoadMixin(SessionMixin):
         Example 2:
             User.with_subquery(User.posts, User.comments).all()
         """
-        options = [subqueryload(path) for path in paths]
+        options = [(reduce(lambda _s, _seg: (lambda _a: ((_s[0].subqueryload(_a) if _s[0] is not None else subqueryload(_a)), _a.property.mapper.class_))(getattr(_s[1], _seg)), path.split('.'), (None, cls))[0] if isinstance(path, str) else subqueryload(path)) for path in paths]
         return cls.query.options(*options)

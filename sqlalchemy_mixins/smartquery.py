@@ -1,3 +1,6 @@
+from sqlalchemy import orm
+from functools import reduce
+
 try:
     # noinspection PyUnresolvedReferences
     from typing import List
@@ -8,7 +11,7 @@ from collections import abc, OrderedDict
 
 
 from sqlalchemy import asc, desc, inspect
-from sqlalchemy.orm import aliased, contains_eager
+from sqlalchemy.orm import contains_eager
 from sqlalchemy.orm.util import AliasedClass
 from sqlalchemy.sql import operators, extract
 
@@ -104,7 +107,7 @@ def _parse_path_and_make_aliases(entity, entity_path, attrs, aliases):
                 "{} doesnt have `{}` relationship ".format(path, entity, relation_name)
             )
         relationship = getattr(entity, relation_name)
-        alias = aliased(relationship.property.mapper.class_)
+        alias = orm.aliased(relationship.property.mapper.class_)
         aliases[path] = alias, relationship
         _parse_path_and_make_aliases(alias, path, nested_attrs, aliases)
 
@@ -165,7 +168,7 @@ def smart_query(query, filters=None, sort_attrs=None, schema=None):
         relationship_path = path.replace(RELATION_SPLITTER, '.')
         if not (relationship_path in flat_schema and flat_schema[relationship_path] == SUBQUERY):
             query = query.outerjoin(al[0], al[1]) \
-                .options(contains_eager(relationship_path, alias=al[0]))
+                .options((reduce(lambda _s, _seg: (lambda _a: ((_s[0].contains_eager(_a, **({'alias': al[0]} if _seg == relationship_path.split('.')[-1] else {})) if _s[0] is not None else contains_eager(_a, **({'alias': al[0]} if _seg == relationship_path.split('.')[-1] else {}))), _a.property.mapper.class_))(getattr(_s[1], _seg)), relationship_path.split('.'), (None, query.column_descriptions[0]['entity']))[0] if isinstance(relationship_path, str) else contains_eager(relationship_path, alias=al[0])))
             loaded_paths.append(relationship_path)
 
     def recurse_filters(_filters):
