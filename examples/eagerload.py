@@ -3,8 +3,7 @@ import os
 
 import sqlalchemy as sa
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Query, scoped_session, sessionmaker
+from sqlalchemy.orm import declarative_base, Query, scoped_session, sessionmaker
 
 from sqlalchemy_mixins import EagerLoadMixin, ReprMixin
 from sqlalchemy_mixins.eagerload import JOINED, SUBQUERY, eager_expr

@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from sqlalchemy.orm import Query
 from sqlalchemy.orm.strategy_options import Load
@@ -10,11 +10,11 @@ JOINED: str
 SUBQUERY: str
 
 
-def eager_expr(schema: dict) -> List[Load]: ...
+def eager_expr(schema: dict, model_class: Optional[type] = ...) -> List[Load]: ...
 
 def _flatten_schema(schema: dict) -> dict: ...
 
-def _eager_expr_from_flat_schema(flat_schema: dict) -> List[Load]: ...
+def _eager_expr_from_flat_schema(flat_schema: dict, model_class: Optional[type] = ...) -> List[Load]: ...
 
 
 class EagerLoadMixin(SessionMixin):

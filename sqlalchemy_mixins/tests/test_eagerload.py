@@ -1,10 +1,9 @@
 import unittest
 
 import sqlalchemy as sa
-from sqlalchemy import create_engine
+from sqlalchemy import inspect, create_engine
 from sqlalchemy import event
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import declarative_base, Query
 from sqlalchemy.orm import Session
 
 from sqlalchemy_mixins import EagerLoadMixin
@@ -154,7 +153,7 @@ class TestEagerLoad(unittest.TestCase):
         self.query_count = 0
 
         # noinspection PyUnusedLocal
-        @event.listens_for(sess.connection(), 'before_cursor_execute')
+        @event.listens_for(sess.connection(execution_options = None), 'before_cursor_execute')
         def before_cursor_execute(conn, cursor, statement, parameters,
                                   context, executemany):
             self.query_count += 1
@@ -179,7 +178,7 @@ class TestEagerExpr(TestEagerLoad):
     """test of low-level eager_expr function"""
     def _test_ok(self, schema):
         self.assertEqual(self.query_count, 0)
-        user = sess.query(User).options(*eager_expr(schema)).get(1)
+        user = sess.query(User).options(*eager_expr(schema)).filter(inspect(User).primary_key[0] == 1).one_or_none()
         self.assertEqual(self.query_count, 2)
 
         # now, to get relationships, NO additional query is needed
@@ -209,7 +208,7 @@ class TestEagerExpr(TestEagerLoad):
             'posts': None
         }
         with self.assertRaises(ValueError):
-            sess.query(User).options(*eager_expr(schema)).get(1)
+            sess.query(User).options(*eager_expr(schema)).filter(inspect(User).primary_key[0] == 1).one_or_none()
 
         # strings
         schema = {
@@ -218,7 +217,7 @@ class TestEagerExpr(TestEagerLoad):
             })
         }
         with self.assertRaises(ValueError):
-            sess.query(User).options(*eager_expr(schema)).get(1)
+            sess.query(User).options(*eager_expr(schema)).filter(inspect(User).primary_key[0] == 1).one_or_none()
 
         # class properties
         schema = {
@@ -227,7 +226,7 @@ class TestEagerExpr(TestEagerLoad):
             })
         }
         with self.assertRaises(ValueError):
-            sess.query(User).options(*eager_expr(schema)).get(1)
+            sess.query(User).options(*eager_expr(schema)).filter(inspect(User).primary_key[0] == 1).one_or_none()
 
 
 class TestOrmWithJoinedStrings(TestEagerLoad):

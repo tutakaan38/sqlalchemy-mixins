@@ -4,10 +4,9 @@ import os
 import datetime
 import sqlalchemy as sa
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_method
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Query, scoped_session, sessionmaker
+from sqlalchemy.orm import declarative_base, Query, scoped_session, sessionmaker
 
 from sqlalchemy_mixins import SmartQueryMixin, ReprMixin, JOINED, smart_query
 

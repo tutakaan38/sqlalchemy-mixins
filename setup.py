@@ -28,7 +28,7 @@ setup(name='sqlalchemy_mixins',
       zip_safe=False,
       include_package_data=True,
       install_requires=[
-          "SQLAlchemy >= 1.0",
+          "SQLAlchemy >= 2.0.25",
           "six",
           "typing; python_version < '3.5'"
       ],

@@ -12,13 +12,27 @@ from .session import SessionMixin
 JOINED = 'joined'
 SUBQUERY = 'subquery'
 
+_LOADERS = {
+    JOINED: joinedload,
+    SUBQUERY: subqueryload,
+}
 
-def eager_expr(schema):
+
+def eager_expr(schema, model_class=None):
     """
     :type schema: dict
+    :param model_class: class which string paths of the top level
+        of the schema are resolved against. Not needed if the top level
+        of the schema consists of class-bound attributes.
     """
+    if model_class is None:
+        # class can be taken from a class-bound attribute at the top level
+        for path in schema:
+            if isinstance(path, InstrumentedAttribute):
+                model_class = path.class_
+                break
     flat_schema = _flatten_schema(schema)
-    return _eager_expr_from_flat_schema(flat_schema)
+    return _eager_expr_from_flat_schema(flat_schema, model_class)
 
 
 def _flatten_schema(schema):
@@ -53,20 +67,65 @@ def _flatten_schema(schema):
     return result
 
 
-def _eager_expr_from_flat_schema(flat_schema):
+def _eager_expr_from_flat_schema(flat_schema, model_class=None):
     """
     :type flat_schema: dict
+    :param model_class: class which the paths are resolved against
     """
-    result = []
     for path, join_method in flat_schema.items():
-        if join_method == JOINED:
-            result.append(joinedload(path))
-        elif join_method == SUBQUERY:
-            result.append(subqueryload(path))
-        else:
+        if join_method not in _LOADERS:
             raise ValueError('Bad join method `{}` in `{}`'
                              .format(join_method, path))
+
+    result = []
+    for path, join_method in flat_schema.items():
+        # parents of a path are loaded with the method set for them in schema
+        methods = []
+        parent_path = ''
+        for name in path.split('.'):
+            parent_path = parent_path + '.' + name if parent_path else name
+            methods.append(_LOADERS[flat_schema.get(parent_path, join_method)])
+        result.append(_chain_load(methods, model_class, path))
     return result
+
+
+def _resolve_attr(model_class, path):
+    """
+    Get class-bound attribute by its name (or return it as is)
+    """
+    if isinstance(path, str):
+        if model_class is None:
+            raise ValueError(
+                'Cannot resolve `{}`: model class is unknown, '
+                'use class-bound attributes instead of strings'.format(path))
+        return getattr(model_class, path)
+    return path
+
+
+def _chain_load(loaders, model_class, path):
+    """
+    Build loader option for path that may be a class-bound attribute
+    or a string of relations separated by dot.
+    :param loaders: loader function for every relation in the path
+    """
+    if not isinstance(path, str):
+        return loaders[0](path)
+
+    load = None
+    for loader, name in zip(loaders, path.split('.')):
+        attr = _resolve_attr(model_class, name)
+        load = loader(attr) if load is None \
+            else getattr(load, loader.__name__)(attr)
+        model_class = attr.property.mapper.class_
+    return load
+
+
+def _chain_load_all(loader, model_class, path):
+    """
+    Same as `_chain_load`, but all relations are loaded by the same loader
+    """
+    depth = len(path.split('.')) if isinstance(path, str) else 1
+    return _chain_load([loader] * depth, model_class, path)
 
 
 class EagerLoadMixin(SessionMixin):
@@ -94,7 +153,7 @@ class EagerLoadMixin(SessionMixin):
             }
             User.with_(schema).first()
         """
-        return cls.query.options(*eager_expr(schema or {}))
+        return cls.query.options(*eager_expr(schema or {}, cls))
 
     @classmethod
     def with_joined(cls, *paths):
@@ -112,7 +171,7 @@ class EagerLoadMixin(SessionMixin):
         Example 2:
             Comment.with_joined(Comment.user, Comment.post).first()
         """
-        options = [joinedload(path) for path in paths]
+        options = [_chain_load_all(joinedload, cls, path) for path in paths]
         return cls.query.options(*options)
 
     @classmethod
@@ -131,5 +190,5 @@ class EagerLoadMixin(SessionMixin):
         Example 2:
             User.with_subquery(User.posts, User.comments).all()
         """
-        options = [subqueryload(path) for path in paths]
+        options = [_chain_load_all(subqueryload, cls, path) for path in paths]
         return cls.query.options(*options)
