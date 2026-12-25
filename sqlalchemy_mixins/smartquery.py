@@ -1,3 +1,5 @@
+from sqlalchemy import orm
+
 try:
     # noinspection PyUnresolvedReferences
     from typing import List
@@ -8,7 +10,7 @@ from collections import abc, OrderedDict
 
 
 from sqlalchemy import asc, desc, inspect
-from sqlalchemy.orm import aliased, contains_eager
+from sqlalchemy.orm import contains_eager
 from sqlalchemy.orm.util import AliasedClass
 from sqlalchemy.sql import operators, extract
 
@@ -104,9 +106,28 @@ def _parse_path_and_make_aliases(entity, entity_path, attrs, aliases):
                 "{} doesnt have `{}` relationship ".format(path, entity, relation_name)
             )
         relationship = getattr(entity, relation_name)
-        alias = aliased(relationship.property.mapper.class_)
+        alias = orm.aliased(relationship.property.mapper.class_)
         aliases[path] = alias, relationship
         _parse_path_and_make_aliases(alias, path, nested_attrs, aliases)
+
+def _contains_eager_chain(root_cls, aliases, path):
+    """
+    Build `contains_eager` option for a (possibly nested) aliased path
+
+    :param aliases: aliases made by `_parse_path_and_make_aliases`
+    :param path: key of `aliases`, say, 'post___user'
+    """
+    load = None
+    entity = root_cls
+    names = path.split(RELATION_SPLITTER)
+    for i, name in enumerate(names):
+        alias = aliases[RELATION_SPLITTER.join(names[:i + 1])][0]
+        attr = getattr(entity, name)
+        load = contains_eager(attr, alias=alias) if load is None \
+            else load.contains_eager(attr, alias=alias)
+        entity = attr.property.mapper.class_
+    return load
+
 
 def _get_root_cls(query):
     # sqlalchemy < 1.4.0
@@ -141,7 +162,6 @@ def smart_query(query, filters=None, sort_attrs=None, schema=None):
     #  Load schema early since we need it to check whether we should eager load a relationship
     if schema:
         flat_schema = _flatten_schema(schema)
-        print(flat_schema)
     else:
         flat_schema = {}
 
@@ -165,7 +185,7 @@ def smart_query(query, filters=None, sort_attrs=None, schema=None):
         relationship_path = path.replace(RELATION_SPLITTER, '.')
         if not (relationship_path in flat_schema and flat_schema[relationship_path] == SUBQUERY):
             query = query.outerjoin(al[0], al[1]) \
-                .options(contains_eager(relationship_path, alias=al[0]))
+                .options(_contains_eager_chain(root_cls, aliases, path))
             loaded_paths.append(relationship_path)
 
     def recurse_filters(_filters):
@@ -210,7 +230,7 @@ def smart_query(query, filters=None, sort_attrs=None, schema=None):
         not_loaded_part = {path: v for path, v in flat_schema.items()
                            if path not in loaded_paths}
         query = query.options(*_eager_expr_from_flat_schema(
-            not_loaded_part))
+            not_loaded_part, root_cls))
 
     return query
 

@@ -1,7 +1,6 @@
 from sqlalchemy import inspect
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
-from sqlalchemy.orm import RelationshipProperty
+from sqlalchemy.orm import configure_mappers, declarative_base, RelationshipProperty
 
 from .utils import classproperty
 
@@ -35,6 +34,7 @@ class InspectionMixin(Base):
     def relations(cls):
         """Return a `list` of relationship names or the given model
         """
+        configure_mappers()
         return [c.key for c in cls.__mapper__.iterate_properties
                 if isinstance(c, RelationshipProperty)]
 

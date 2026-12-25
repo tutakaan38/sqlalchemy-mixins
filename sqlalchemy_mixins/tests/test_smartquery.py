@@ -5,9 +5,8 @@ import nose
 import sqlalchemy as sa
 from sqlalchemy import create_engine
 from sqlalchemy import event
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import declarative_base, Session
 from sqlalchemy_mixins import SmartQueryMixin, smart_query
 from sqlalchemy_mixins.eagerload import JOINED, SUBQUERY
 
@@ -732,7 +731,7 @@ class TestSmartQueryAutoEagerLoad(BaseTest):
 
         self.query_count = 0
 
-        @event.listens_for(sess.connection(), 'before_cursor_execute')
+        @event.listens_for(sess.connection(execution_options = None), 'before_cursor_execute')
         def before_cursor_execute(conn, cursor, statement, parameters,
                                   context, executemany):
             self.query_count += 1
